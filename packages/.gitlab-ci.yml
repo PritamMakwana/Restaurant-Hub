@@ -1,0 +1,72 @@
+image: php
+
+variables:
+  COMPOSER_CACHE_DIR: "$CI_PROJECT_DIR/.composer_cache_dir"
+  COMPOSER_NO_INTERACTION: 1
+  DEBIAN_FRONTEND: noninteractive # TODO Check if this will not already be done in future Docker image!
+  YES_QUIET_APT_OPTS: "--assume-yes --quiet=2 -o=Dpkg::Use-Pty=0"
+
+# cache:
+  # paths:
+  # - $COMPOSER_CACHE_DIR/files
+
+
+.search: &search
+  script:
+  - PATH=$SHM_DIR:$SHM_DIR/skeleton/bin:$CI_PROJECT_DIR:$CI_PROJECT_DIR/skeleton/bin:~/.composer/vendor/bin:$PATH
+  - php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
+  # - php -r "exit(file_get_contents('https://composer.github.io/installer.sig') === hash_file('SHA384', 'composer-setup.php').PHP_EOL?0:1);"
+  - php composer-setup.php --quiet && rm composer-setup.php && ln -s composer.phar composer
+  - php -l autoload-search.php 
+  - (! php autoload-search.php)
+  - composer require --ansi --no-progress 
+        andrioli/hello-composer:@dev
+  - php autoload-search.php
+
+
+
+.apk: &apk
+  image: php:alpine
+  before_script:
+  - apk update --quiet && apk add --quiet
+        git
+        unzip
+
+.apt: &apt
+  before_script:
+  - apt-get update --quiet=2 && apt-get install --no-install-suggests --no-install-recommends $YES_QUIET_APT_OPTS
+        git
+        unzip
+
+
+
+search-apk:
+  <<: *apk
+  <<: *search
+
+
+
+# To contribute improvements to CI/CD templates, please follow the Development guide at:
+# https://docs.gitlab.com/ee/development/cicd/templates.html
+# This specific template is located at:
+# https://gitlab.com/gitlab-org/gitlab/-/blob/master/lib/gitlab/ci/templates/Composer.gitlab-ci.yml
+
+# Publishes a tag/branch to Composer Packages of the current project
+publish:
+  image: curlimages/curl:latest
+  # stage: build
+  variables:
+    URL: "$CI_SERVER_PROTOCOL://$CI_SERVER_HOST:$CI_SERVER_PORT/api/v4/projects/$CI_PROJECT_ID/packages/composer?job_token=$CI_JOB_TOKEN"
+  script:
+    - version=$([[ -z "$CI_COMMIT_TAG" ]] && echo "branch=$CI_COMMIT_REF_NAME" || echo "tag=$CI_COMMIT_TAG")
+    - insecure=$([ "$CI_SERVER_PROTOCOL" = "http" ] && echo "--insecure" || echo "")
+    - response=$(curl -s -w "\n%{http_code}" $insecure --data $version $URL)
+    - code=$(echo "$response" | tail -n 1)
+    - body=$(echo "$response" | head -n 1)
+    # Output state information
+    - if [ $code -eq 201 ]; then
+        echo "Package created - Code $code - $body";
+      else
+        echo "Could not create package - Code $code - $body";
+        exit 1;
+      fi

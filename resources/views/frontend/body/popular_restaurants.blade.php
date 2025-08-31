@@ -1,0 +1,42 @@
+<div class="container margin_60_40">
+    <div class="main_title">
+        <span><em></em></span>
+        <h2>{{ __('msg.pop_res') }}</h2>
+        <a href="{{ route('grid.restaurant.page') }}">{{ __('msg.view_all') }}</a>
+
+
+    </div>
+    <div class="owl-carousel owl-theme carousel_4">
+        @foreach ($restaurants as $restaurant)
+            <div class="item">
+                <div class="strip">
+                    <figure>
+                        <span class="ribbon off">{{ $restaurant->discount }}% {{ __('msg.discount') }}</span>
+                        <img src="{{ asset($restaurant->res_image) }}" data-src="{{ asset($restaurant->res_image) }}"
+                            width="460" height="310" class="owl-lazy" alt="">
+                        <a href="{{ LaravelLocalization::localizeUrl('product/restaurantpage/' . $restaurant->id) }}"
+                            class="strip_info">
+                            <small>{{ $restaurant->category }}</small>
+                            <div class="item_title">
+                                <h3>{{ $restaurant->restaurantname }}</h3>
+                                <small>{{ $restaurant->address }}, {{ $restaurant->postcode }}
+                                    {{ $restaurant->city }}</small>
+                            </div>
+                        </a>
+                    </figure>
+                    <ul>
+                        <li><span class="loc_open">Now Open</span></li>
+                        <li>
+                            <div class="score"><span>Superb<em>{{ $restaurant->restaurant_ratings['total_reviews'] }}
+                                        {{ __('msg.reviews') }}</em></span><strong>{{ $restaurant->restaurant_ratings['average_rating'] }}</strong>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        @endforeach
+
+
+
+
+    </div>
